@@ -2,15 +2,17 @@
 import sys
 import os
 from collections import deque
+from array import array
 
 def solve_maze(grid: bytes, width: int, height: int, start: int, end: int) -> int:
     """Bidirectional BFS on padded byte grid. Returns distance or -1."""
     stride = width + 2
     total_size = stride * (height + 2)
     
-    # Distance arrays: 255 = unvisited
-    dist_start = bytearray([255]) * total_size
-    dist_end = bytearray([255]) * total_size
+    # Distance arrays: 0xFFFFFFFF = unvisited (using 32-bit unsigned int)
+    UNVISITED = 0xFFFFFFFF
+    dist_start = array('I', [UNVISITED]) * total_size
+    dist_end = array('I', [UNVISITED]) * total_size
     
     dist_start[start] = 0
     dist_end[end] = 0
@@ -30,10 +32,10 @@ def solve_maze(grid: bytes, width: int, height: int, start: int, end: int) -> in
                 for off in offsets:
                     np = pos + off
                     if grid[np] != 35:  # not wall '#'
-                        if dist_start[np] == 255:
+                        if dist_start[np] == UNVISITED:
                             dist_start[np] = nd
                             q_start.append(np)
-                        if dist_end[np] != 255:
+                        if dist_end[np] != UNVISITED:
                             return dist_start[np] + dist_end[np]
         else:
             for _ in range(len(q_end)):
@@ -43,10 +45,10 @@ def solve_maze(grid: bytes, width: int, height: int, start: int, end: int) -> in
                 for off in offsets:
                     np = pos + off
                     if grid[np] != 35:
-                        if dist_end[np] == 255:
+                        if dist_end[np] == UNVISITED:
                             dist_end[np] = nd
                             q_end.append(np)
-                        if dist_start[np] != 255:
+                        if dist_start[np] != UNVISITED:
                             return dist_start[np] + dist_end[np]
     return -1
 
