@@ -8,59 +8,46 @@ def solve_maze(grid: bytes, width: int, height: int, start: int, end: int) -> in
     stride = width + 2
     total_size = stride * (height + 2)
     
-    # Visited arrays: 0=unvisited, >0=distance from start, <0=distance from end (negated)
-    visited = bytearray(total_size)
-    visited[start] = 1
-    visited[end] = 255  # Use 255 as marker for end-side (distance 1 from end)
+    # Distance arrays: 255 = unvisited
+    dist_start = bytearray([255]) * total_size
+    dist_end = bytearray([255]) * total_size
+    
+    dist_start[start] = 0
+    dist_end[end] = 0
     
     q_start = deque([start])
     q_end = deque([end])
-    dist_start = 1
-    dist_end = 1
     
-    # Neighbor offsets: up, down, left, right
     offsets = (-stride, stride, -1, 1)
     
     while q_start and q_end:
-        # Expand from start side (smaller queue first for efficiency)
+        # Expand smaller queue
         if len(q_start) <= len(q_end):
             for _ in range(len(q_start)):
                 pos = q_start.popleft()
-                d = visited[pos]
-                if d == 0 or d >= 255:
-                    continue
+                d = dist_start[pos]
                 nd = d + 1
                 for off in offsets:
                     np = pos + off
                     if grid[np] != 35:  # not wall '#'
-                        v = visited[np]
-                        if v == 0:
-                            visited[np] = nd
+                        if dist_start[np] == 255:
+                            dist_start[np] = nd
                             q_start.append(np)
-                        elif v >= 255:
-                            # Met end-side search
-                            return d + (256 - v)
-            dist_start += 1
+                        if dist_end[np] != 255:
+                            return dist_start[np] + dist_end[np]
         else:
             for _ in range(len(q_end)):
                 pos = q_end.popleft()
-                v = visited[pos]
-                if v == 0 or v < 255:
-                    continue
-                d = 256 - v
+                d = dist_end[pos]
                 nd = d + 1
-                nv = 256 - nd
                 for off in offsets:
                     np = pos + off
                     if grid[np] != 35:
-                        v2 = visited[np]
-                        if v2 == 0:
-                            visited[np] = nv
+                        if dist_end[np] == 255:
+                            dist_end[np] = nd
                             q_end.append(np)
-                        elif 0 < v2 < 255:
-                            return v2 + d
-            dist_end += 1
-    
+                        if dist_start[np] != 255:
+                            return dist_start[np] + dist_end[np]
     return -1
 
 
@@ -68,7 +55,6 @@ def main():
     input_dir = os.environ.get('MAKEFUN_INPUT_DIR', '/input')
     output_dir = os.environ.get('MAKEFUN_OUTPUT_DIR', '/output')
     
-    # Find input file
     in_files = [f for f in os.listdir(input_dir) if f.endswith('.in')]
     if not in_files:
         return
@@ -80,7 +66,6 @@ def main():
         open(out_file, 'w').close()
         return
     
-    # Split into mazes by double newline
     mazes = data.split(b'\n\n')
     results = []
     
@@ -88,7 +73,7 @@ def main():
         if not maze_bytes:
             continue
         lines = maze_bytes.split(b'\n')
-        if not lines or not lines[-1]:
+        if lines and not lines[-1]:
             lines = lines[:-1]
         if not lines:
             continue
@@ -97,7 +82,6 @@ def main():
         width = len(lines[0])
         stride = width + 2
         
-        # Build padded grid with wall border
         grid = bytearray(b'#' * stride * (height + 2))
         start = end = -1
         
